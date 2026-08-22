@@ -17,7 +17,7 @@ The larger test-console layout keeps the complete workflow visible at 100% scale
 - Left rail: source, transport, and status retain readable values and 28–32 px-high controls.
 - Center chain: up to eight visible plugin rows expose metadata, latency, meter, bypass, native GUI, generic parameters, and reorder controls.
 - Right rail: larger input/chain/output peak and RMS meters, OSC status, capture/report state, and pass/fail state.
-- Bottom rail: a permanently visible 13-note MIDI keyboard supports both pointer and computer-key input.
+- Bottom rail: a permanently visible 17-note MIDI keyboard supports both pointer and computer-key input.
 - Header: session, mode, sample rate, block size, plugin count, and result state remain visible during testing.
 
 The former `512 x 320` compact surface was retired because it hid the MIDI interaction model, constrained plug-in metadata, and produced undersized GUI/editor controls. This product prioritizes test throughput over plug-in-like compactness.
@@ -91,7 +91,7 @@ Human loading surfaces:
 - High-contrast `DROP PLUG-IN TO ADD TO CHAIN` overlay while an acceptable drag is over the console.
 - Empty-chain guidance names both the menu and drag-and-drop paths.
 
-The component also exposes and accepts a chromatic one-octave keyboard layout (`A W S E D F T G Y H U J K`, MIDI notes 60-72). Pointer and key press/release are translated to queued Note On/Off commands without touching the audio processor directly.
+The component also exposes an Ableton/Logic-style chromatic computer-keyboard layout (`A W S E D / F T G Y H U J / K O L P ;`, MIDI notes 60-76, C4-E5). Pointer and key press/release are translated to queued Note On/Off commands without touching the audio processor directly. Repeated key-down events do not retrigger an already held note, and the visible monochrome key cells invert while active.
 
 ## UI coverage
 

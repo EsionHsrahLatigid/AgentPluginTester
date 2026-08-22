@@ -2,6 +2,9 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
+#include <vector>
+
 namespace agentpluginhost::ui::tests
 {
 class HostUiLayoutTests final : public juce::UnitTest
@@ -16,6 +19,33 @@ public:
         expectEquals (HostMainComponent::defaultHeight, 720);
         expectGreaterOrEqual (HostMainComponent::minimumWidth, 900);
         expectGreaterOrEqual (HostMainComponent::minimumHeight, 600);
+
+        beginTest ("computer keyboard maps C4 through E5 like a DAW piano row");
+        constexpr std::array<int, HostMainComponent::computerMidiKeyCount> computerKeys {
+            'a', 'w', 's', 'e', 'd', 'f', 't', 'g', 'y', 'h', 'u', 'j', 'k', 'o', 'l', 'p', ';'
+        };
+        for (std::size_t index = 0; index < computerKeys.size(); ++index)
+            expectEquals (HostMainComponent::midiNoteForComputerKey (computerKeys[index]),
+                          HostMainComponent::computerMidiFirstNote + static_cast<int> (index));
+        expectEquals (HostMainComponent::midiNoteForComputerKey ('A'), HostMainComponent::computerMidiFirstNote);
+        expectEquals (HostMainComponent::midiNoteForComputerKey ('z'), -1);
+
+        beginTest ("computer key repeats do not retrigger held MIDI notes");
+        HostMainComponent keyboardComponent;
+        std::vector<int> noteOns;
+        HostUiActions keyboardActions;
+        keyboardActions.noteOn = [&noteOns] (int note, float) { noteOns.push_back (note); };
+        keyboardComponent.setActions (std::move (keyboardActions));
+        expect (keyboardComponent.keyPressed ({ 'a', juce::ModifierKeys::noModifiers, 'a' }));
+        expect (keyboardComponent.keyPressed ({ 'a', juce::ModifierKeys::noModifiers, 'a' }));
+        expect (keyboardComponent.keyPressed ({ ';', juce::ModifierKeys::noModifiers, ';' }));
+        expect (! keyboardComponent.keyPressed ({ 'z', juce::ModifierKeys::noModifiers, 'z' }));
+        expectEquals (static_cast<int> (noteOns.size()), 2);
+        if (noteOns.size() == 2)
+        {
+            expectEquals (noteOns[0], 60);
+            expectEquals (noteOns[1], 76);
+        }
 
         beginTest ("plugin test controls remain visible and clickable at minimum size");
         HostMainComponent component;

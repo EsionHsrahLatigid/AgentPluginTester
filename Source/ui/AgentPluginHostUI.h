@@ -115,6 +115,8 @@ public:
     static constexpr int minimumHeight = 600;
     static constexpr int maximumWidth = 1600;
     static constexpr int maximumHeight = 1000;
+    static constexpr int computerMidiFirstNote = 60;
+    static constexpr int computerMidiKeyCount = 17;
 
     HostMainComponent();
     ~HostMainComponent() override;
@@ -124,6 +126,7 @@ public:
     const HostUiState& getState() const noexcept;
     static bool isSupportedPluginPath (const juce::String& path);
     static juce::StringArray supportedPluginPaths (const juce::StringArray& paths);
+    static int midiNoteForComputerKey (int keyCode) noexcept;
     void requestPluginLoad (const juce::StringArray& paths);
 
     void paint (juce::Graphics&) override;
@@ -139,7 +142,6 @@ public:
 private:
     static constexpr int grid = 4;
     static constexpr int maxPluginRows = 8;
-    static constexpr int midiKeyCount = 13;
 
     struct PluginControls
     {
@@ -156,7 +158,6 @@ private:
     void applyAutomationIds();
     void layoutPluginControls();
     void updateButtonText();
-    static int noteForKeyCode (int keyCode) noexcept;
     int noteAtPosition (juce::Point<int>) const noexcept;
 
     void drawHeader (juce::Graphics&) const;
@@ -183,8 +184,8 @@ private:
 
     std::array<PluginControls, maxPluginRows> pluginButtons;
     std::array<juce::Rectangle<int>, maxPluginRows> pluginRowBounds {};
-    std::array<juce::Rectangle<int>, midiKeyCount> midiKeyBounds {};
-    std::array<bool, midiKeyCount> heldNoteKeys {};
+    std::array<juce::Rectangle<int>, computerMidiKeyCount> midiKeyBounds {};
+    std::array<bool, computerMidiKeyCount> heldNoteKeys {};
     int mouseHeldNote = -1;
     bool pluginDragActive = false;
 

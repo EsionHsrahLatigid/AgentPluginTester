@@ -17,6 +17,14 @@ const juce::Colour paper { 0xfff2f2f0 };
 
 constexpr auto typefaceName = "Departure Mono";
 
+constexpr std::array<int, HostMainComponent::computerMidiKeyCount> computerMidiKeyCodes {
+    'a', 'w', 's', 'e', 'd', 'f', 't', 'g', 'y', 'h', 'u', 'j', 'k', 'o', 'l', 'p', ';'
+};
+
+constexpr std::array<const char*, HostMainComponent::computerMidiKeyCount> computerMidiKeyLabels {
+    "A", "W", "S", "E", "D", "F", "T", "G", "Y", "H", "U", "J", "K", "O", "L", "P", ";"
+};
+
 juce::Font makeFont (float height, juce::Font::FontStyleFlags style = juce::Font::plain)
 {
     return juce::Font (juce::FontOptions (typefaceName, height, style));
@@ -278,10 +286,10 @@ void HostMainComponent::resized()
     layoutPluginControls();
 
     auto midiKeys = midiBounds.reduced (8).withTrimmedTop (24).withTrimmedBottom (24);
-    const auto keyWidth = midiKeys.getWidth() / midiKeyCount;
-    for (int index = 0; index < midiKeyCount; ++index)
+    const auto keyWidth = midiKeys.getWidth() / computerMidiKeyCount;
+    for (int index = 0; index < computerMidiKeyCount; ++index)
     {
-        const auto width = index == midiKeyCount - 1 ? midiKeys.getRight() - midiKeys.getX() : keyWidth;
+        const auto width = index == computerMidiKeyCount - 1 ? midiKeys.getRight() - midiKeys.getX() : keyWidth;
         midiKeyBounds[static_cast<size_t> (index)] = midiKeys.removeFromLeft (width);
     }
 }
@@ -323,24 +331,26 @@ void HostMainComponent::buttonClicked (juce::Button* button)
 
 void HostMainComponent::timerCallback()
 {
-    constexpr std::array<int, 13> keyCodes { 'a', 'w', 's', 'e', 'd', 'f', 't', 'g', 'y', 'h', 'u', 'j', 'k' };
-    for (std::size_t index = 0; index < keyCodes.size(); ++index)
-        if (heldNoteKeys[index] && mouseHeldNote != 60 + static_cast<int> (index)
-            && ! juce::KeyPress::isKeyCurrentlyDown (keyCodes[index]))
+    for (std::size_t index = 0; index < computerMidiKeyCodes.size(); ++index)
+    {
+        const auto note = computerMidiFirstNote + static_cast<int> (index);
+        if (heldNoteKeys[index] && mouseHeldNote != note
+            && ! juce::KeyPress::isKeyCurrentlyDown (computerMidiKeyCodes[index]))
         {
             heldNoteKeys[index] = false;
-            if (actions.noteOff) actions.noteOff (60 + static_cast<int> (index), 0.0f);
+            if (actions.noteOff) actions.noteOff (note, 0.0f);
         }
+    }
     repaint();
 }
 
 bool HostMainComponent::keyPressed (const juce::KeyPress& key)
 {
-    const auto note = noteForKeyCode (key.getKeyCode());
+    const auto note = midiNoteForComputerKey (key.getKeyCode());
     if (note < 0)
         return false;
 
-    const auto index = static_cast<std::size_t> (note - 60);
+    const auto index = static_cast<std::size_t> (note - computerMidiFirstNote);
     if (! heldNoteKeys[index])
     {
         heldNoteKeys[index] = true;
@@ -356,7 +366,7 @@ void HostMainComponent::mouseDown (const juce::MouseEvent& event)
         return;
 
     mouseHeldNote = note;
-    heldNoteKeys[static_cast<size_t> (note - 60)] = true;
+    heldNoteKeys[static_cast<size_t> (note - computerMidiFirstNote)] = true;
     if (actions.noteOn) actions.noteOn (note, 0.8f);
     repaint (midiBounds);
 }
@@ -368,7 +378,7 @@ void HostMainComponent::mouseUp (const juce::MouseEvent&)
 
     const auto note = mouseHeldNote;
     mouseHeldNote = -1;
-    heldNoteKeys[static_cast<size_t> (note - 60)] = false;
+    heldNoteKeys[static_cast<size_t> (note - computerMidiFirstNote)] = false;
     if (actions.noteOff) actions.noteOff (note, 0.0f);
     repaint (midiBounds);
 }
@@ -397,20 +407,22 @@ void HostMainComponent::filesDropped (const juce::StringArray& files, int, int)
     repaint();
 }
 
-int HostMainComponent::noteForKeyCode (int keyCode) noexcept
+int HostMainComponent::midiNoteForComputerKey (int keyCode) noexcept
 {
-    constexpr std::array<int, 13> keyCodes { 'a', 'w', 's', 'e', 'd', 'f', 't', 'g', 'y', 'h', 'u', 'j', 'k' };
-    for (std::size_t index = 0; index < keyCodes.size(); ++index)
-        if (keyCodes[index] == keyCode)
-            return 60 + static_cast<int> (index);
+    if (keyCode >= 'A' && keyCode <= 'Z')
+        keyCode += 'a' - 'A';
+
+    for (std::size_t index = 0; index < computerMidiKeyCodes.size(); ++index)
+        if (computerMidiKeyCodes[index] == keyCode)
+            return computerMidiFirstNote + static_cast<int> (index);
     return -1;
 }
 
 int HostMainComponent::noteAtPosition (juce::Point<int> position) const noexcept
 {
-    for (int index = 0; index < midiKeyCount; ++index)
+    for (int index = 0; index < computerMidiKeyCount; ++index)
         if (midiKeyBounds[static_cast<size_t> (index)].contains (position))
-            return 60 + index;
+            return computerMidiFirstNote + index;
     return -1;
 }
 
@@ -534,10 +546,9 @@ void HostMainComponent::drawHeader (juce::Graphics& g) const
 
 void HostMainComponent::drawMidiKeyboard (juce::Graphics& g) const
 {
-    constexpr std::array<const char*, midiKeyCount> keyLabels { "A", "W", "S", "E", "D", "F", "T", "G", "Y", "H", "U", "J", "K" };
-    drawSection (g, midiBounds, "MIDI TEST KEYBOARD  /  CLICK OR USE COMPUTER KEYS  /  C4-C5");
+    drawSection (g, midiBounds, "MIDI TEST KEYBOARD  /  CLICK OR USE COMPUTER KEYS  /  C4-E5");
 
-    for (int index = 0; index < midiKeyCount; ++index)
+    for (int index = 0; index < computerMidiKeyCount; ++index)
     {
         auto key = midiKeyBounds[static_cast<size_t> (index)].reduced (2, 0);
         const auto active = heldNoteKeys[static_cast<size_t> (index)];
@@ -546,7 +557,8 @@ void HostMainComponent::drawMidiKeyboard (juce::Graphics& g) const
         strokeRect (g, key, paper, active ? 2 : 1);
         g.setColour (active ? ink : paper);
         g.setFont (makeFont (12.0f, juce::Font::bold));
-        g.drawFittedText (juce::String (keyLabels[static_cast<size_t> (index)]) + "\n" + juce::MidiMessage::getMidiNoteName (60 + index, true, true, 3),
+        g.drawFittedText (juce::String (computerMidiKeyLabels[static_cast<size_t> (index)]) + "\n"
+                          + juce::MidiMessage::getMidiNoteName (computerMidiFirstNote + index, true, true, 4),
                           key.reduced (4), juce::Justification::centred, 2);
     }
 

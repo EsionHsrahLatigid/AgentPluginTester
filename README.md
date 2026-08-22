@@ -59,6 +59,8 @@ macOS Audio Units must be installed in a CoreAudio component location such as `~
 
 Each loaded row exposes `GUI` for the native plug-in editor (with generic fallback) and `PARAMS` for the generic parameter editor.
 
+The realtime console also maps `A W S E D / F T G Y H U J / K O L P ;` to MIDI notes C4-E5, matching the familiar DAW computer-keyboard piano row. The same notes are available from the visible bottom keyboard.
+
 The complete behavior contract is in [AGENT_PLUGIN_TEST_HOST_SPEC.md](AGENT_PLUGIN_TEST_HOST_SPEC.md). The EHL visual and interaction contract is in [DESIGN.md](DESIGN.md).
 
 ## Release binaries
@@ -84,7 +86,7 @@ Install the published skill with:
 npx skills add EsionHsrahLatigid/AgentPluginTester --skill use-agent-plugin-tester -g -a codex -y
 ```
 
-The launchers use GitHub Latest by default. After this release is published, use `--host-version v0.3.0` to pin it exactly; use `--update` to refresh the selected version and `--offline` to prohibit downloads. macOS caches under `~/Library/Caches/AgentPluginTester`; Windows caches under `%LOCALAPPDATA%\AgentPluginTester\Cache`.
+The launchers use GitHub Latest by default. The current public release can be pinned with `--host-version v0.3.0`; use `--update` to refresh the selected version and `--offline` to prohibit downloads. macOS caches under `~/Library/Caches/AgentPluginTester`; Windows caches under `%LOCALAPPDATA%\AgentPluginTester\Cache`.
 
 ## License
 
