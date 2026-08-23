@@ -112,11 +112,13 @@ public:
     static constexpr int defaultWidth = 1080;
     static constexpr int defaultHeight = 720;
     static constexpr int minimumWidth = 900;
-    static constexpr int minimumHeight = 600;
+    static constexpr int minimumHeight = 640;
     static constexpr int maximumWidth = 1600;
     static constexpr int maximumHeight = 1000;
     static constexpr int computerMidiFirstNote = 60;
     static constexpr int computerMidiKeyCount = 17;
+    static constexpr int minimumMidiOctaveOffset = -4;
+    static constexpr int maximumMidiOctaveOffset = 4;
 
     HostMainComponent();
     ~HostMainComponent() override;
@@ -126,7 +128,11 @@ public:
     const HostUiState& getState() const noexcept;
     static bool isSupportedPluginPath (const juce::String& path);
     static juce::StringArray supportedPluginPaths (const juce::StringArray& paths);
-    static int midiNoteForComputerKey (int keyCode) noexcept;
+    static int midiNoteForComputerKey (int keyCode, int octaveOffset = 0) noexcept;
+    bool isMidiKeyboardEnabled() const noexcept;
+    int getMidiKeyboardOctaveOffset() const noexcept;
+    void setMidiKeyboardEnabled (bool shouldBeEnabled);
+    void setMidiKeyboardOctaveOffset (int octaveOffset);
     void requestPluginLoad (const juce::StringArray& paths);
 
     void paint (juce::Graphics&) override;
@@ -158,6 +164,9 @@ private:
     void applyAutomationIds();
     void layoutPluginControls();
     void updateButtonText();
+    void releaseMidiKeyboardNotes();
+    bool isComputerMidiNoteHeld (int note) const noexcept;
+    int currentMidiKeyboardFirstNote() const noexcept;
     int noteAtPosition (juce::Point<int>) const noexcept;
 
     void drawHeader (juce::Graphics&) const;
@@ -181,11 +190,16 @@ private:
     PixelButton panicButton { "PANIC", "transport.panic" };
     PixelButton recordButton { "REC", "capture.toggle" };
     PixelButton reportButton { "JSON", "report.write" };
+    PixelButton midiEnabledButton { "MIDI ON", "midi.keyboard.toggle" };
+    PixelButton midiOctaveDownButton { "OCT -", "midi.octave.down" };
+    PixelButton midiOctaveUpButton { "OCT +", "midi.octave.up" };
 
     std::array<PluginControls, maxPluginRows> pluginButtons;
     std::array<juce::Rectangle<int>, maxPluginRows> pluginRowBounds {};
     std::array<juce::Rectangle<int>, computerMidiKeyCount> midiKeyBounds {};
-    std::array<bool, computerMidiKeyCount> heldNoteKeys {};
+    std::array<int, computerMidiKeyCount> heldComputerMidiNotes {};
+    bool midiKeyboardEnabled = true;
+    int midiKeyboardOctaveOffset = 0;
     int mouseHeldNote = -1;
     bool pluginDragActive = false;
 
@@ -198,6 +212,7 @@ private:
     juce::Rectangle<int> reportBounds;
     juce::Rectangle<int> statusBounds;
     juce::Rectangle<int> midiBounds;
+    juce::Rectangle<int> midiOctaveReadoutBounds;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (HostMainComponent)
 };

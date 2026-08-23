@@ -10,7 +10,7 @@ The surface expresses the EHL system through jagged grid construction, hard inve
 
 ## Actual-size rationale
 
-Implemented default size: `1080 x 720` logical px. The host is resizable from `900 x 600` through `1600 x 1000`.
+Implemented default size: `1080 x 720` logical px. The host is resizable from `900 x 640` through `1600 x 1000`. The taller minimum preserves all eight plug-in rows after adding the MIDI enable and octave-control row.
 
 The larger test-console layout keeps the complete workflow visible at 100% scale:
 
@@ -91,7 +91,7 @@ Human loading surfaces:
 - High-contrast `DROP PLUG-IN TO ADD TO CHAIN` overlay while an acceptable drag is over the console.
 - Empty-chain guidance names both the menu and drag-and-drop paths.
 
-The component also exposes an Ableton/Logic-style chromatic computer-keyboard layout (`A W S E D / F T G Y H U J / K O L P ;`, MIDI notes 60-76, C4-E5). Pointer and key press/release are translated to queued Note On/Off commands without touching the audio processor directly. Repeated key-down events do not retrigger an already held note, and the visible monochrome key cells invert while active.
+The component also exposes an Ableton/Logic-style chromatic computer-keyboard layout (`A W S E D / F T G Y H U J / K O L P ;`, default MIDI notes 60-76, C4-E5). A dedicated `MIDI ON/OFF` control gates both pointer and computer-key input, while `OCT -` / `OCT +` shift the visible and playable range from -4 to +4 octaves. Disabling or transposing first emits Note Off for every note held at the previous pitch. Pointer and key press/release are translated to queued Note On/Off commands without touching the audio processor directly. Repeated key-down events do not retrigger an already held note, and the visible monochrome key cells invert while active.
 
 ## UI coverage
 

@@ -132,7 +132,7 @@ In the host window:
 - expect `GUI` to fall back to the generic parameter editor when the plugin has no native editor;
 - use `PARAMS` to explicitly open the generic JUCE parameter editor;
 - expect repeat clicks to bring the existing window forward instead of creating duplicates;
-- in source builds at `0.4.0` or newer, use the visible MIDI keyboard or `A W S E D / F T G Y H U J / K O L P ;` for notes C4–E5 (MIDI 60–76); the pinned public `v0.3.0` host uses `A W S E D F T G Y H U J K` for C4–C5 (MIDI 60–72), so `O L P ;` are unavailable there;
+- in source builds at `0.4.0` or newer, use the visible MIDI keyboard or `A W S E D / F T G Y H U J / K O L P ;` for notes C4–E5 (MIDI 60–76), gate the whole test keyboard with `MIDI ON/OFF`, and shift its displayed/played range from -4 to +4 octaves with `OCT -` / `OCT +`; the pinned public `v0.3.0` host uses `A W S E D F T G Y H U J K` for C4–C5 (MIDI 60–72), so `O L P ;`, `MIDI ON/OFF`, and `OCT -` / `OCT +` are unavailable there;
 - verify meters, transport, OSC counters, warnings, errors, and report state remain visible while an editor is open.
 
 Do not use GUI interaction as deterministic offline evidence.

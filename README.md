@@ -59,7 +59,7 @@ macOS Audio Units must be installed in a CoreAudio component location such as `~
 
 Each loaded row exposes `GUI` for the native plug-in editor (with generic fallback) and `PARAMS` for the generic parameter editor.
 
-The realtime console also maps `A W S E D / F T G Y H U J / K O L P ;` to MIDI notes C4-E5, matching the familiar DAW computer-keyboard piano row. The same notes are available from the visible bottom keyboard.
+The realtime console also maps `A W S E D / F T G Y H U J / K O L P ;` to MIDI notes C4-E5 by default, matching the familiar DAW computer-keyboard piano row. The same notes are available from the visible bottom keyboard. Use `MIDI ON/OFF` to gate the test keyboard and `OCT -` / `OCT +` to shift both the displayed and played range by up to four octaves; disabling or transposing safely releases held notes first.
 
 The complete behavior contract is in [AGENT_PLUGIN_TEST_HOST_SPEC.md](AGENT_PLUGIN_TEST_HOST_SPEC.md). The EHL visual and interaction contract is in [DESIGN.md](DESIGN.md).
 

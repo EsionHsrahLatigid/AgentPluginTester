@@ -90,7 +90,10 @@ HostMainComponent::HostMainComponent()
     setWantsKeyboardFocus (true);
     setSize (defaultWidth, defaultHeight);
 
-    for (auto* button : { &sourcePrev, &sourceNext, &playButton, &stopButton, &panicButton, &recordButton, &reportButton })
+    heldComputerMidiNotes.fill (-1);
+
+    for (auto* button : { &sourcePrev, &sourceNext, &playButton, &stopButton, &panicButton, &recordButton,
+                          &reportButton, &midiEnabledButton, &midiOctaveDownButton, &midiOctaveUpButton })
     {
         addAndMakeVisible (button);
         button->addListener (this);
@@ -113,7 +116,8 @@ HostMainComponent::HostMainComponent()
 
 HostMainComponent::~HostMainComponent()
 {
-    for (auto* button : { &sourcePrev, &sourceNext, &playButton, &stopButton, &panicButton, &recordButton, &reportButton })
+    for (auto* button : { &sourcePrev, &sourceNext, &playButton, &stopButton, &panicButton, &recordButton,
+                          &reportButton, &midiEnabledButton, &midiOctaveDownButton, &midiOctaveUpButton })
         button->removeListener (this);
 
     for (auto& controls : pluginButtons)
@@ -158,6 +162,41 @@ void HostMainComponent::requestPluginLoad (const juce::StringArray& paths)
 const HostUiState& HostMainComponent::getState() const noexcept
 {
     return state;
+}
+
+bool HostMainComponent::isMidiKeyboardEnabled() const noexcept
+{
+    return midiKeyboardEnabled;
+}
+
+int HostMainComponent::getMidiKeyboardOctaveOffset() const noexcept
+{
+    return midiKeyboardOctaveOffset;
+}
+
+void HostMainComponent::setMidiKeyboardEnabled (bool shouldBeEnabled)
+{
+    if (midiKeyboardEnabled == shouldBeEnabled)
+        return;
+
+    if (! shouldBeEnabled)
+        releaseMidiKeyboardNotes();
+
+    midiKeyboardEnabled = shouldBeEnabled;
+    updateButtonText();
+    repaint (midiBounds);
+}
+
+void HostMainComponent::setMidiKeyboardOctaveOffset (int octaveOffset)
+{
+    const auto clampedOffset = juce::jlimit (minimumMidiOctaveOffset, maximumMidiOctaveOffset, octaveOffset);
+    if (midiKeyboardOctaveOffset == clampedOffset)
+        return;
+
+    releaseMidiKeyboardNotes();
+    midiKeyboardOctaveOffset = clampedOffset;
+    updateButtonText();
+    repaint (midiBounds);
 }
 
 void HostMainComponent::paint (juce::Graphics& g)
@@ -243,7 +282,7 @@ void HostMainComponent::resized()
 
     headerBounds = area.removeFromTop (44);
     area.removeFromTop (gap);
-    midiBounds = area.removeFromBottom (112);
+    midiBounds = area.removeFromBottom (148);
     area.removeFromBottom (gap);
 
     const auto leftWidth = juce::jlimit (208, 248, getWidth() / 5);
@@ -285,7 +324,16 @@ void HostMainComponent::resized()
 
     layoutPluginControls();
 
-    auto midiKeys = midiBounds.reduced (8).withTrimmedTop (24).withTrimmedBottom (24);
+    auto midiControls = midiBounds.reduced (8).withTrimmedTop (24).removeFromTop (28);
+    midiEnabledButton.setBounds (midiControls.removeFromLeft (112));
+    midiControls.removeFromLeft (grid);
+    midiOctaveDownButton.setBounds (midiControls.removeFromLeft (72));
+    midiControls.removeFromLeft (grid);
+    midiOctaveReadoutBounds = midiControls.removeFromLeft (104);
+    midiControls.removeFromLeft (grid);
+    midiOctaveUpButton.setBounds (midiControls.removeFromLeft (72));
+
+    auto midiKeys = midiBounds.reduced (8).withTrimmedTop (60).withTrimmedBottom (24);
     const auto keyWidth = midiKeys.getWidth() / computerMidiKeyCount;
     for (int index = 0; index < computerMidiKeyCount; ++index)
     {
@@ -310,6 +358,12 @@ void HostMainComponent::buttonClicked (juce::Button* button)
         return actions.toggleRecording();
     if (button == &reportButton && actions.writeReport)
         return actions.writeReport();
+    if (button == &midiEnabledButton)
+        return setMidiKeyboardEnabled (! midiKeyboardEnabled);
+    if (button == &midiOctaveDownButton)
+        return setMidiKeyboardOctaveOffset (midiKeyboardOctaveOffset - 1);
+    if (button == &midiOctaveUpButton)
+        return setMidiKeyboardOctaveOffset (midiKeyboardOctaveOffset + 1);
 
     for (int row = 0; row < maxPluginRows; ++row)
     {
@@ -333,11 +387,11 @@ void HostMainComponent::timerCallback()
 {
     for (std::size_t index = 0; index < computerMidiKeyCodes.size(); ++index)
     {
-        const auto note = computerMidiFirstNote + static_cast<int> (index);
-        if (heldNoteKeys[index] && mouseHeldNote != note
+        const auto note = heldComputerMidiNotes[index];
+        if (note >= 0 && mouseHeldNote != note
             && ! juce::KeyPress::isKeyCurrentlyDown (computerMidiKeyCodes[index]))
         {
-            heldNoteKeys[index] = false;
+            heldComputerMidiNotes[index] = -1;
             if (actions.noteOff) actions.noteOff (note, 0.0f);
         }
     }
@@ -346,28 +400,46 @@ void HostMainComponent::timerCallback()
 
 bool HostMainComponent::keyPressed (const juce::KeyPress& key)
 {
-    const auto note = midiNoteForComputerKey (key.getKeyCode());
+    if (! midiKeyboardEnabled)
+        return false;
+
+    const auto note = midiNoteForComputerKey (key.getKeyCode(), midiKeyboardOctaveOffset);
     if (note < 0)
         return false;
 
-    const auto index = static_cast<std::size_t> (note - computerMidiFirstNote);
-    if (! heldNoteKeys[index])
+    const auto index = static_cast<std::size_t> (note - currentMidiKeyboardFirstNote());
+    if (heldComputerMidiNotes[index] < 0)
     {
-        heldNoteKeys[index] = true;
-        if (actions.noteOn) actions.noteOn (note, 0.8f);
+        heldComputerMidiNotes[index] = note;
+        if (mouseHeldNote != note && actions.noteOn)
+            actions.noteOn (note, 0.8f);
     }
     return true;
 }
 
 void HostMainComponent::mouseDown (const juce::MouseEvent& event)
 {
+    if (! midiKeyboardEnabled)
+        return;
+
     const auto note = noteAtPosition (event.getPosition());
     if (note < 0)
         return;
 
+    if (mouseHeldNote == note)
+        return;
+
+    if (mouseHeldNote >= 0)
+    {
+        const auto previousNote = mouseHeldNote;
+        mouseHeldNote = -1;
+        if (! isComputerMidiNoteHeld (previousNote) && actions.noteOff)
+            actions.noteOff (previousNote, 0.0f);
+    }
+
     mouseHeldNote = note;
-    heldNoteKeys[static_cast<size_t> (note - computerMidiFirstNote)] = true;
-    if (actions.noteOn) actions.noteOn (note, 0.8f);
+    if (! isComputerMidiNoteHeld (note) && actions.noteOn)
+        actions.noteOn (note, 0.8f);
     repaint (midiBounds);
 }
 
@@ -378,8 +450,8 @@ void HostMainComponent::mouseUp (const juce::MouseEvent&)
 
     const auto note = mouseHeldNote;
     mouseHeldNote = -1;
-    heldNoteKeys[static_cast<size_t> (note - computerMidiFirstNote)] = false;
-    if (actions.noteOff) actions.noteOff (note, 0.0f);
+    if (! isComputerMidiNoteHeld (note) && actions.noteOff)
+        actions.noteOff (note, 0.0f);
     repaint (midiBounds);
 }
 
@@ -407,23 +479,53 @@ void HostMainComponent::filesDropped (const juce::StringArray& files, int, int)
     repaint();
 }
 
-int HostMainComponent::midiNoteForComputerKey (int keyCode) noexcept
+int HostMainComponent::midiNoteForComputerKey (int keyCode, int octaveOffset) noexcept
 {
     if (keyCode >= 'A' && keyCode <= 'Z')
         keyCode += 'a' - 'A';
 
     for (std::size_t index = 0; index < computerMidiKeyCodes.size(); ++index)
         if (computerMidiKeyCodes[index] == keyCode)
-            return computerMidiFirstNote + static_cast<int> (index);
+            return computerMidiFirstNote
+                 + juce::jlimit (minimumMidiOctaveOffset, maximumMidiOctaveOffset, octaveOffset) * 12
+                 + static_cast<int> (index);
     return -1;
+}
+
+int HostMainComponent::currentMidiKeyboardFirstNote() const noexcept
+{
+    return computerMidiFirstNote + midiKeyboardOctaveOffset * 12;
+}
+
+bool HostMainComponent::isComputerMidiNoteHeld (int note) const noexcept
+{
+    for (const auto heldNote : heldComputerMidiNotes)
+        if (heldNote == note)
+            return true;
+    return false;
 }
 
 int HostMainComponent::noteAtPosition (juce::Point<int> position) const noexcept
 {
     for (int index = 0; index < computerMidiKeyCount; ++index)
         if (midiKeyBounds[static_cast<size_t> (index)].contains (position))
-            return computerMidiFirstNote + index;
+            return currentMidiKeyboardFirstNote() + index;
     return -1;
+}
+
+void HostMainComponent::releaseMidiKeyboardNotes()
+{
+    const auto pointerNote = mouseHeldNote;
+    for (auto& note : heldComputerMidiNotes)
+    {
+        if (note >= 0 && note != pointerNote && actions.noteOff)
+            actions.noteOff (note, 0.0f);
+        note = -1;
+    }
+
+    if (pointerNote >= 0 && actions.noteOff)
+        actions.noteOff (pointerNote, 0.0f);
+    mouseHeldNote = -1;
 }
 
 void HostMainComponent::applyAutomationIds()
@@ -482,6 +584,10 @@ void HostMainComponent::updateButtonText()
     reportButton.setEnabled (actions.writeReport != nullptr);
     sourcePrev.setEnabled (actions.setSourceByDelta != nullptr);
     sourceNext.setEnabled (actions.setSourceByDelta != nullptr);
+    midiEnabledButton.setButtonText (midiKeyboardEnabled ? "MIDI ON" : "MIDI OFF");
+    midiEnabledButton.setToggleState (midiKeyboardEnabled, juce::dontSendNotification);
+    midiOctaveDownButton.setEnabled (midiKeyboardOctaveOffset > minimumMidiOctaveOffset);
+    midiOctaveUpButton.setEnabled (midiKeyboardOctaveOffset < maximumMidiOctaveOffset);
 
     for (int row = 0; row < maxPluginRows; ++row)
     {
@@ -546,19 +652,28 @@ void HostMainComponent::drawHeader (juce::Graphics& g) const
 
 void HostMainComponent::drawMidiKeyboard (juce::Graphics& g) const
 {
-    drawSection (g, midiBounds, "MIDI TEST KEYBOARD  /  CLICK OR USE COMPUTER KEYS  /  C4-E5");
+    const auto firstNote = currentMidiKeyboardFirstNote();
+    const auto lastNote = firstNote + computerMidiKeyCount - 1;
+    const auto firstName = juce::MidiMessage::getMidiNoteName (firstNote, true, true, 4);
+    const auto lastName = juce::MidiMessage::getMidiNoteName (lastNote, true, true, 4);
+    drawSection (g, midiBounds, "MIDI TEST KEYBOARD  /  CLICK OR USE COMPUTER KEYS  /  " + firstName + "-" + lastName);
+
+    const auto octaveText = juce::String (midiKeyboardOctaveOffset >= 0 ? "+" : "")
+                          + juce::String (midiKeyboardOctaveOffset);
+    drawReadout (g, midiOctaveReadoutBounds, "OCTAVE", octaveText, midiKeyboardOctaveOffset != 0);
 
     for (int index = 0; index < computerMidiKeyCount; ++index)
     {
+        const auto note = firstNote + index;
         auto key = midiKeyBounds[static_cast<size_t> (index)].reduced (2, 0);
-        const auto active = heldNoteKeys[static_cast<size_t> (index)];
-        g.setColour (active ? paper : low);
+        const auto active = heldComputerMidiNotes[static_cast<size_t> (index)] >= 0 || mouseHeldNote == note;
+        g.setColour (active ? paper : (midiKeyboardEnabled ? low : ink));
         g.fillRect (key);
-        strokeRect (g, key, paper, active ? 2 : 1);
-        g.setColour (active ? ink : paper);
+        strokeRect (g, key, midiKeyboardEnabled ? paper : mid, active ? 2 : 1);
+        g.setColour (active ? ink : (midiKeyboardEnabled ? paper : mid));
         g.setFont (makeFont (12.0f, juce::Font::bold));
         g.drawFittedText (juce::String (computerMidiKeyLabels[static_cast<size_t> (index)]) + "\n"
-                          + juce::MidiMessage::getMidiNoteName (computerMidiFirstNote + index, true, true, 4),
+                          + juce::MidiMessage::getMidiNoteName (note, true, true, 4),
                           key.reduced (4), juce::Justification::centred, 2);
     }
 
