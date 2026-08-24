@@ -111,7 +111,7 @@ class HostMainComponent final : public juce::Component,
 public:
     static constexpr int defaultWidth = 1080;
     static constexpr int defaultHeight = 720;
-    static constexpr int minimumWidth = 900;
+    static constexpr int minimumWidth = 1080;
     static constexpr int minimumHeight = 640;
     static constexpr int maximumWidth = 1600;
     static constexpr int maximumHeight = 1000;
@@ -119,21 +119,25 @@ public:
     static constexpr int computerMidiKeyCount = 17;
     static constexpr int minimumMidiOctaveOffset = -4;
     static constexpr int maximumMidiOctaveOffset = 4;
+    static constexpr int minimumPluginMetadataLaneWidth = 120;
 
     HostMainComponent();
     ~HostMainComponent() override;
 
     void setActions (HostUiActions newActions);
     void setState (HostUiState newState);
+    void setPluginListChangedCallback (std::function<void()> callback);
     const HostUiState& getState() const noexcept;
     static bool isSupportedPluginPath (const juce::String& path);
     static juce::StringArray supportedPluginPaths (const juce::StringArray& paths);
     static int midiNoteForComputerKey (int keyCode, int octaveOffset = 0) noexcept;
+    static int pluginMetadataLaneWidthForComponentWidth (int componentWidth) noexcept;
     bool isMidiKeyboardEnabled() const noexcept;
     int getMidiKeyboardOctaveOffset() const noexcept;
     void setMidiKeyboardEnabled (bool shouldBeEnabled);
     void setMidiKeyboardOctaveOffset (int octaveOffset);
     void requestPluginLoad (const juce::StringArray& paths);
+    void requestPluginRemoval (int index);
 
     void paint (juce::Graphics&) override;
     void resized() override;
@@ -156,6 +160,7 @@ private:
         PixelButton generic { "PARAMS", "" };
         PixelButton moveUp { "UP", "" };
         PixelButton moveDown { "DN", "" };
+        PixelButton remove { "DEL", "" };
     };
 
     void buttonClicked (juce::Button*) override;
@@ -182,6 +187,7 @@ private:
 
     HostUiState state;
     HostUiActions actions;
+    std::function<void()> pluginListChangedCallback;
 
     PixelButton sourcePrev { "<", "source.prev" };
     PixelButton sourceNext { ">", "source.next" };
@@ -223,6 +229,8 @@ class HostMainWindow final : public juce::DocumentWindow,
 public:
     static constexpr int addVst3MenuItemId = 1;
     static constexpr int addAudioUnitMenuItemId = 2;
+    static constexpr int removeAllPluginsMenuItemId = 3;
+    static constexpr int removePluginMenuItemBase = 1000;
 
     HostMainWindow (juce::String name, HostUiActions actions, HostUiState initialState);
     ~HostMainWindow() override;

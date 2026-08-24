@@ -24,7 +24,7 @@ public:
 
     void runTest() override
     {
-        beginTest ("a staged VST3 can be added after preparation");
+        beginTest ("a staged VST3 can be added and removed after preparation");
         const auto fixture = stagedGainFixture();
         if (! fixture.exists())
         {
@@ -53,6 +53,26 @@ public:
         expect (runtime.getReport().plugins[0].loaded);
         expect (runtime.getReport().plugins[0].path == fixture.getFullPathName());
         expect (runtime.getReport().plugins[0].format == "VST3");
+
+        runtime.addPlugins ({ fixture.getFullPathName() });
+        expectEquals (runtime.getPluginCount(), 2);
+        const auto remainingRuntimeId = runtime.getReport().plugins[1].uuid;
+
+        runtime.removePlugin (0);
+
+        expectEquals (runtime.getPluginCount(), 1);
+        expectEquals (runtime.getConfig().plugins.size(), 1);
+        expectEquals (runtime.getReport().plugins.size(), 1);
+        expectEquals (runtime.getReport().configuration.plugins.size(), 1);
+        expectEquals (runtime.getReport().plugins[0].index, 0);
+        expectEquals (runtime.getReport().plugins[0].uuid, remainingRuntimeId);
+
+        runtime.removePlugin (0);
+
+        expectEquals (runtime.getPluginCount(), 0);
+        expectEquals (runtime.getConfig().plugins.size(), 0);
+        expectEquals (runtime.getReport().plugins.size(), 0);
+        expectEquals (runtime.getReport().configuration.plugins.size(), 0);
     }
 };
 

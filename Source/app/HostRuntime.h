@@ -40,6 +40,7 @@ public:
     void panic();
     void writeReport();
     void addPlugins (const juce::StringArray& paths);
+    void removePlugin (int index);
 
     State getState() const noexcept { return state; }
     ExitCode getExitCode() const noexcept { return exitCode; }
@@ -117,7 +118,7 @@ private:
     std::atomic<int> activeSourceType { static_cast<int> (InputSourceType::silence) };
     std::atomic<float> activeSourceLevelDb { -18.0f };
     std::atomic<float> activeSourceFrequencyHz { 440.0f };
-    bool suspendingForPluginLoad = false;
+    bool suspendingForPluginMutation = false;
     juce::String lastUiStatus = "starting";
 
     agent_plugin_host::audio::SourceEngine source;

@@ -17,8 +17,11 @@ public:
         beginTest ("large test-console defaults remain explicit");
         expectEquals (HostMainComponent::defaultWidth, 1080);
         expectEquals (HostMainComponent::defaultHeight, 720);
-        expectGreaterOrEqual (HostMainComponent::minimumWidth, 900);
+        expectEquals (HostMainComponent::minimumWidth, HostMainComponent::defaultWidth);
         expectEquals (HostMainComponent::minimumHeight, 640);
+        expectGreaterOrEqual (
+            HostMainComponent::pluginMetadataLaneWidthForComponentWidth (HostMainComponent::minimumWidth),
+            HostMainComponent::minimumPluginMetadataLaneWidth);
 
         beginTest ("computer keyboard maps C4 through E5 like a DAW piano row");
         constexpr std::array<int, HostMainComponent::computerMidiKeyCount> computerKeys {
@@ -134,6 +137,7 @@ public:
         actions.toggleBypass = [] (int) {};
         actions.showNativeEditor = [] (int) {};
         actions.showGenericEditor = [] (int) {};
+        actions.removePlugin = [] (int) {};
         actions.movePlugin = [] (int, int) {};
         component.setActions (std::move (actions));
 
@@ -162,7 +166,7 @@ public:
 
         for (int row = 0; row < 8; ++row)
         {
-            for (const auto& suffix : { "bypass", "editor.native", "editor.generic", "move.up", "move.down" })
+            for (const auto& suffix : { "bypass", "editor.native", "editor.generic", "move.up", "move.down", "remove" })
             {
                 const auto id = "plugin." + juce::String (row) + "." + suffix;
                 auto* child = component.findChildWithID (id);
@@ -180,6 +184,31 @@ public:
         auto* generic = dynamic_cast<juce::Button*> (component.findChildWithID ("plugin.0.editor.generic"));
         expect (native != nullptr && native->getButtonText().containsIgnoreCase ("GUI"));
         expect (generic != nullptr && generic->getButtonText().containsIgnoreCase ("PARAM"));
+
+        beginTest ("visible remove control dispatches the stable plug-in index");
+        int removedIndex = -1;
+        HostUiActions removeActions;
+        removeActions.removePlugin = [&removedIndex] (int index) { removedIndex = index; };
+        component.setActions (std::move (removeActions));
+        auto* remove = dynamic_cast<juce::Button*> (component.findChildWithID ("plugin.3.remove"));
+        expect (remove != nullptr);
+        if (remove != nullptr)
+        {
+            expect (remove->isVisible());
+            expect (remove->isEnabled());
+            expect (remove->getButtonText().containsIgnoreCase ("DEL"));
+            const auto position = remove->getLocalBounds().getCentre().toFloat();
+            const auto eventTime = juce::Time::getCurrentTime();
+            juce::MouseEvent downEvent (juce::Desktop::getInstance().getMainMouseSource(), position,
+                                        juce::ModifierKeys::leftButtonModifier, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                        remove, remove, eventTime, position, eventTime, 1, false);
+            static_cast<juce::Component*> (remove)->mouseDown (downEvent);
+            juce::MouseEvent upEvent (juce::Desktop::getInstance().getMainMouseSource(), position,
+                                      juce::ModifierKeys::noModifiers, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                      remove, remove, eventTime, position, eventTime, 1, false);
+            static_cast<juce::Component*> (remove)->mouseUp (upEvent);
+            expectEquals (removedIndex, 3);
+        }
 
         beginTest ("drag and drop forwards only unique supported plug-in paths");
         juce::StringArray receivedPaths;
@@ -211,6 +240,8 @@ public:
         beginTest ("plugin menu command remains stable for automation");
         expectEquals (HostMainWindow::addVst3MenuItemId, 1);
         expectEquals (HostMainWindow::addAudioUnitMenuItemId, 2);
+        expectEquals (HostMainWindow::removeAllPluginsMenuItemId, 3);
+        expectGreaterOrEqual (HostMainWindow::removePluginMenuItemBase, 1000);
     }
 };
 

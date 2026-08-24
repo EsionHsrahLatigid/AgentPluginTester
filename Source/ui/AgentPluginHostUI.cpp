@@ -102,7 +102,8 @@ HostMainComponent::HostMainComponent()
     for (auto row = 0; row < maxPluginRows; ++row)
     {
         auto& controls = pluginButtons[static_cast<size_t> (row)];
-        for (auto* button : { &controls.bypass, &controls.editor, &controls.generic, &controls.moveUp, &controls.moveDown })
+        for (auto* button : { &controls.bypass, &controls.editor, &controls.generic, &controls.moveUp, &controls.moveDown,
+                              &controls.remove })
         {
             addAndMakeVisible (button);
             button->addListener (this);
@@ -121,21 +122,42 @@ HostMainComponent::~HostMainComponent()
         button->removeListener (this);
 
     for (auto& controls : pluginButtons)
-        for (auto* button : { &controls.bypass, &controls.editor, &controls.generic, &controls.moveUp, &controls.moveDown })
+        for (auto* button : { &controls.bypass, &controls.editor, &controls.generic, &controls.moveUp, &controls.moveDown,
+                              &controls.remove })
             button->removeListener (this);
 }
 
 void HostMainComponent::setActions (HostUiActions newActions)
 {
     actions = std::move (newActions);
+    updateButtonText();
+    resized();
 }
 
 void HostMainComponent::setState (HostUiState newState)
 {
+    auto pluginListChanged = state.plugins.size() != newState.plugins.size();
+    if (! pluginListChanged)
+        for (std::size_t index = 0; index < state.plugins.size(); ++index)
+            if (state.plugins[index].stableId != newState.plugins[index].stableId
+                || state.plugins[index].name != newState.plugins[index].name
+                || state.plugins[index].index != newState.plugins[index].index)
+            {
+                pluginListChanged = true;
+                break;
+            }
+
     state = std::move (newState);
     updateButtonText();
     resized();
     repaint();
+    if (pluginListChanged && pluginListChangedCallback)
+        pluginListChangedCallback();
+}
+
+void HostMainComponent::setPluginListChangedCallback (std::function<void()> callback)
+{
+    pluginListChangedCallback = std::move (callback);
 }
 
 bool HostMainComponent::isSupportedPluginPath (const juce::String& path)
@@ -157,6 +179,12 @@ void HostMainComponent::requestPluginLoad (const juce::StringArray& paths)
     const auto supported = supportedPluginPaths (paths);
     if (! supported.isEmpty() && actions.addPlugins)
         actions.addPlugins (supported);
+}
+
+void HostMainComponent::requestPluginRemoval (int index)
+{
+    if (actions.removePlugin)
+        actions.removePlugin (index);
 }
 
 const HostUiState& HostMainComponent::getState() const noexcept
@@ -217,7 +245,7 @@ void HostMainComponent::paint (juce::Graphics& g)
     drawReadout (g, transportBounds.withTrimmedTop (76).removeFromTop (20).reduced (8, 0), "SIGNATURE", juce::String (state.timeSigNumerator) + "/" + juce::String (state.timeSigDenominator));
     drawReadout (g, transportBounds.withTrimmedTop (100).removeFromTop (20).reduced (8, 0), "SAMPLE", juce::String (state.samplePosition));
 
-    drawSection (g, chainBounds, "PLUGIN CHAIN  /  GUI = NATIVE EDITOR  /  PARAMS = GENERIC EDITOR");
+    drawSection (g, chainBounds, "PLUGIN CHAIN  /  GUI = NATIVE  /  PARAMS = GENERIC  /  DEL = REMOVE");
     const auto rows = juce::jmin<int> (static_cast<int> (state.plugins.size()), maxPluginRows);
     for (int i = 0; i < rows; ++i)
         drawPluginRow (g, pluginRowBounds[static_cast<size_t> (i)], state.plugins[static_cast<size_t> (i)]);
@@ -380,6 +408,8 @@ void HostMainComponent::buttonClicked (juce::Button* button)
             return actions.movePlugin (index, index - 1);
         if (button == &controls.moveDown && actions.movePlugin)
             return actions.movePlugin (index, index + 1);
+        if (button == &controls.remove && actions.removePlugin)
+            return actions.removePlugin (index);
     }
 }
 
@@ -492,6 +522,18 @@ int HostMainComponent::midiNoteForComputerKey (int keyCode, int octaveOffset) no
     return -1;
 }
 
+int HostMainComponent::pluginMetadataLaneWidthForComponentWidth (int componentWidth) noexcept
+{
+    const auto outerWidth = componentWidth - grid * 4;
+    const auto leftWidth = juce::jlimit (208, 248, componentWidth / 5);
+    const auto rightWidth = juce::jlimit (248, 288, componentWidth / 4);
+    const auto chainWidth = outerWidth - leftWidth - rightWidth - grid * 4;
+    const auto rowWidth = chainWidth - grid * 4;
+    auto textWidth = rowWidth - 16 - 256 - 28;
+    const auto meterWidth = juce::jlimit (88, 140, textWidth / 3);
+    return textWidth - meterWidth - 8;
+}
+
 int HostMainComponent::currentMidiKeyboardFirstNote() const noexcept
 {
     return computerMidiFirstNote + midiKeyboardOctaveOffset * 12;
@@ -539,11 +581,14 @@ void HostMainComponent::applyAutomationIds()
         controls.generic.setComponentID (prefix + "editor.generic");
         controls.moveUp.setComponentID (prefix + "move.up");
         controls.moveDown.setComponentID (prefix + "move.down");
+        controls.remove.setComponentID (prefix + "remove");
     }
 }
 
 void HostMainComponent::layoutPluginControls()
 {
+    jassert (getWidth() < minimumWidth
+             || pluginMetadataLaneWidthForComponentWidth (getWidth()) >= minimumPluginMetadataLaneWidth);
     auto rowsArea = chainBounds.reduced (8).withTrimmedTop (20);
     const auto rowHeight = juce::jlimit (44, 60, (rowsArea.getHeight() - (maxPluginRows - 1) * grid) / maxPluginRows);
 
@@ -553,17 +598,19 @@ void HostMainComponent::layoutPluginControls()
         pluginRowBounds[static_cast<size_t> (row)] = rowBounds;
         rowsArea.removeFromTop (grid);
 
-        auto controlsArea = rowBounds.removeFromRight (236).withSizeKeepingCentre (236, 32);
+        auto controlsArea = rowBounds.removeFromRight (252).withSizeKeepingCentre (252, 32);
         auto& controls = pluginButtons[static_cast<size_t> (row)];
-        controls.bypass.setBounds (controlsArea.removeFromLeft (48));
+        controls.bypass.setBounds (controlsArea.removeFromLeft (44));
         controlsArea.removeFromLeft (grid);
-        controls.editor.setBounds (controlsArea.removeFromLeft (44));
+        controls.editor.setBounds (controlsArea.removeFromLeft (40));
         controlsArea.removeFromLeft (grid);
-        controls.generic.setBounds (controlsArea.removeFromLeft (64));
+        controls.generic.setBounds (controlsArea.removeFromLeft (52));
         controlsArea.removeFromLeft (grid);
         controls.moveUp.setBounds (controlsArea.removeFromLeft (32));
         controlsArea.removeFromLeft (grid);
         controls.moveDown.setBounds (controlsArea.removeFromLeft (32));
+        controlsArea.removeFromLeft (grid);
+        controls.remove.setBounds (controlsArea.removeFromLeft (32));
 
         const auto enabled = row < static_cast<int> (state.plugins.size());
         controls.bypass.setVisible (enabled);
@@ -571,9 +618,11 @@ void HostMainComponent::layoutPluginControls()
         controls.generic.setVisible (enabled);
         controls.moveUp.setVisible (enabled);
         controls.moveDown.setVisible (enabled);
+        controls.remove.setVisible (enabled);
         controls.moveUp.setEnabled (enabled && actions.movePlugin != nullptr && row > 0);
         controls.moveDown.setEnabled (enabled && actions.movePlugin != nullptr
                                       && row + 1 < static_cast<int> (state.plugins.size()));
+        controls.remove.setEnabled (enabled && actions.removePlugin != nullptr);
     }
 }
 
@@ -756,7 +805,7 @@ void HostMainComponent::drawPluginRow (juce::Graphics& g, juce::Rectangle<int> a
     strokeRect (g, area, hasProblem ? paper : low, hasProblem ? 2 : 1);
 
     auto text = area.reduced (8, 4);
-    text.removeFromRight (240);
+    text.removeFromRight (256);
 
     auto indexArea = text.removeFromLeft (28);
     g.setColour (plugin.bypassed ? mid : paper);
@@ -822,6 +871,10 @@ HostMainWindow::HostMainWindow (juce::String name, HostUiActions actions, HostUi
     hostComponent->setState (std::move (initialState));
     setContentOwned (component.release(), true);
     setMenuBar (this, 28);
+    hostComponent->setPluginListChangedCallback ([this] { menuItemsChanged(); });
+   #if JUCE_MAC
+    juce::MenuBarModel::setMacMainMenu (this);
+   #endif
     centreWithSize (HostMainComponent::defaultWidth, HostMainComponent::defaultHeight);
     setVisible (true);
     hostComponent->grabKeyboardFocus();
@@ -830,6 +883,11 @@ HostMainWindow::HostMainWindow (juce::String name, HostUiActions actions, HostUi
 HostMainWindow::~HostMainWindow()
 {
     pluginChooser.reset();
+    hostComponent->setPluginListChangedCallback ({});
+   #if JUCE_MAC
+    if (juce::MenuBarModel::getMacMainMenu() == this)
+        juce::MenuBarModel::setMacMainMenu (nullptr);
+   #endif
     setMenuBar (nullptr);
     setLookAndFeel (nullptr);
 }
@@ -859,6 +917,17 @@ juce::PopupMenu HostMainWindow::getMenuForIndex (int topLevelMenuIndex, const ju
        #if JUCE_MAC
         menu.addItem (addAudioUnitMenuItemId, "ADD AUDIO UNIT...");
        #endif
+        if (! hostComponent->getState().plugins.empty())
+        {
+            juce::PopupMenu removeMenu;
+            removeMenu.setLookAndFeel (&menuLookAndFeel);
+            for (const auto& plugin : hostComponent->getState().plugins)
+                removeMenu.addItem (removePluginMenuItemBase + plugin.index,
+                                    juce::String (plugin.index + 1) + "  " + plugin.name);
+            menu.addSeparator();
+            menu.addSubMenu ("REMOVE PLUG-IN", removeMenu);
+            menu.addItem (removeAllPluginsMenuItemId, "REMOVE ALL PLUG-INS");
+        }
     }
     return menu;
 }
@@ -871,6 +940,14 @@ void HostMainWindow::menuItemSelected (int menuItemId, int)
     else if (menuItemId == addAudioUnitMenuItemId)
         showPluginChooser (PluginChoice::audioUnit);
    #endif
+    else if (menuItemId == removeAllPluginsMenuItemId)
+    {
+        const auto plugins = hostComponent->getState().plugins;
+        for (auto iterator = plugins.rbegin(); iterator != plugins.rend(); ++iterator)
+            hostComponent->requestPluginRemoval (iterator->index);
+    }
+    else if (menuItemId >= removePluginMenuItemBase)
+        hostComponent->requestPluginRemoval (menuItemId - removePluginMenuItemBase);
 }
 
 void HostMainWindow::showPluginChooser (PluginChoice choice)

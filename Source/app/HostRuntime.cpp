@@ -224,7 +224,7 @@ void HostRuntime::addPlugins (const juce::StringArray& paths)
     const auto shouldResumeAudio = state == State::running && deviceManager.getCurrentAudioDevice() != nullptr;
     if (shouldResumeAudio)
     {
-        suspendingForPluginLoad = true;
+        suspendingForPluginMutation = true;
         deviceManager.removeAudioCallback (this);
     }
 
@@ -268,7 +268,7 @@ void HostRuntime::addPlugins (const juce::StringArray& paths)
     if (shouldResumeAudio)
     {
         deviceManager.addAudioCallback (this);
-        suspendingForPluginLoad = false;
+        suspendingForPluginMutation = false;
     }
 
     if (addedCount > 0)
@@ -278,6 +278,79 @@ void HostRuntime::addPlugins (const juce::StringArray& paths)
     if (failedCount > 0)
         lastUiStatus += (lastUiStatus.isNotEmpty() ? " / " : "")
                       + juce::String (failedCount) + (failedCount == 1 ? " LOAD FAILED" : " LOADS FAILED");
+
+    if (ui != nullptr)
+        ui->setState (makeUiState());
+}
+
+void HostRuntime::removePlugin (int index)
+{
+    jassert (juce::MessageManager::getInstance()->isThisTheMessageThread());
+    const auto* slot = pluginChain.getSlot (index);
+    if (slot == nullptr)
+    {
+        lastUiStatus = "PLUGIN REMOVE FAILED: INVALID INDEX " + juce::String (index);
+        if (ui != nullptr) ui->setState (makeUiState());
+        return;
+    }
+
+    if (state != State::ready && state != State::running)
+    {
+        lastUiStatus = "PLUGIN REMOVE UNAVAILABLE WHILE " + stateName (state).toUpperCase();
+        if (ui != nullptr) ui->setState (makeUiState());
+        return;
+    }
+
+    const auto runtimeId = slot->runtimeId;
+    const auto pluginName = slot->metadata.name;
+    const auto shouldResumeAudio = state == State::running && deviceManager.getCurrentAudioDevice() != nullptr;
+    if (shouldResumeAudio)
+    {
+        suspendingForPluginMutation = true;
+        deviceManager.removeAudioCallback (this);
+    }
+
+    editorWindows.erase (std::remove_if (editorWindows.begin(), editorWindows.end(), [&runtimeId] (const auto& window)
+    {
+        return window->getPluginId() == runtimeId;
+    }), editorWindows.end());
+
+    const auto removed = pluginChain.removePlugin (index);
+    if (removed)
+    {
+        if (juce::isPositiveAndBelow (index, config.plugins.size()))
+            config.plugins.remove (index);
+
+        for (int reportIndex = report.plugins.size(); --reportIndex >= 0;)
+            if (report.plugins[reportIndex].uuid == runtimeId)
+                report.plugins.remove (reportIndex);
+
+        for (int remainingIndex = 0; remainingIndex < report.plugins.size(); ++remainingIndex)
+            report.plugins.getReference (remainingIndex).index = remainingIndex;
+
+        report.configuration = config;
+        refreshPluginReportLatencies();
+    }
+
+    if (shouldResumeAudio)
+    {
+        deviceManager.addAudioCallback (this);
+        suspendingForPluginMutation = false;
+    }
+
+    if (removed)
+    {
+        auto* payload = new juce::DynamicObject();
+        payload->setProperty ("index", index);
+        payload->setProperty ("name", pluginName);
+        payload->setProperty ("runtimeId", runtimeId);
+        emit ("plugin_removed", juce::var (payload));
+        lastUiStatus = "PLUGIN REMOVED: " + pluginName;
+    }
+    else
+    {
+        lastUiStatus = "PLUGIN REMOVE FAILED: " + pluginName;
+    }
 
     if (ui != nullptr)
         ui->setState (makeUiState());
@@ -451,7 +524,7 @@ void HostRuntime::audioDeviceIOCallbackWithContext (const float* const* input, i
 
 void HostRuntime::audioDeviceAboutToStart (juce::AudioIODevice* device)
 {
-    if (suspendingForPluginLoad)
+    if (suspendingForPluginMutation)
         return;
 
     const auto result = prepareEngines (device->getCurrentSampleRate(), device->getCurrentBufferSizeSamples(),
@@ -461,7 +534,7 @@ void HostRuntime::audioDeviceAboutToStart (juce::AudioIODevice* device)
 
 void HostRuntime::audioDeviceStopped()
 {
-    if (! suspendingForPluginLoad)
+    if (! suspendingForPluginMutation)
         pluginChain.releaseResources();
 }
 
@@ -687,6 +760,7 @@ agentpluginhost::ui::HostUiActions HostRuntime::makeUiActions()
     actions.toggleBypass = [this] (int index) { pluginChain.setBypassed (index, ! pluginChain.isBypassed (index)); };
     actions.showNativeEditor = [this] (int index) { showEditor (index, false); };
     actions.showGenericEditor = [this] (int index) { showEditor (index, true); };
+    actions.removePlugin = [this] (int index) { removePlugin (index); };
     return actions;
 }
 

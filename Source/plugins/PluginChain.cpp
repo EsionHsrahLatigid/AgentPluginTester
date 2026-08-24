@@ -49,6 +49,26 @@ int PluginChain::addPlugin (std::unique_ptr<juce::AudioPluginInstance> instance,
     return size() - 1;
 }
 
+bool PluginChain::removePlugin (int index)
+{
+    if (index < 0 || index >= size())
+        return false;
+
+    auto& slot = slots[static_cast<size_t> (index)];
+    if (prepared && slot->instance != nullptr)
+        slot->instance->releaseResources();
+
+    slots.erase (slots.begin() + index);
+    for (int remainingIndex = index; remainingIndex < size(); ++remainingIndex)
+    {
+        auto& remaining = slots[static_cast<size_t> (remainingIndex)];
+        remaining->index = remainingIndex;
+        remaining->metadata.index = remainingIndex;
+    }
+
+    return true;
+}
+
 const PluginChain::Slot* PluginChain::getSlot (int index) const noexcept
 {
     if (index < 0 || index >= size())

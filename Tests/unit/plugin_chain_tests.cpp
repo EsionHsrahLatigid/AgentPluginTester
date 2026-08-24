@@ -124,6 +124,31 @@ public:
             expect (chain.isPrepared());
             expectEquals (chain.size(), 2);
         }
+
+        beginTest ("removing a plug-in keeps the prepared chain usable and reindexes later slots");
+        {
+            PluginChain chain;
+            chain.addPlugin (std::make_unique<GainProcessor> (2.0f), makeMetadata ("first"));
+            chain.addPlugin (std::make_unique<GainProcessor> (3.0f), makeMetadata ("removed"));
+            chain.addPlugin (std::make_unique<GainProcessor> (5.0f), makeMetadata ("last"));
+            chain.prepareToPlay (48000.0, 64, 2);
+
+            expect (chain.removePlugin (1));
+            expect (! chain.removePlugin (-1));
+            expect (! chain.removePlugin (2));
+            expectEquals (chain.size(), 2);
+            expect (chain.isPrepared());
+            expectEquals (chain.getSlot (1)->index, 1);
+            expectEquals (chain.getSlot (1)->metadata.index, 1);
+            expectEquals (chain.getSlot (1)->metadata.name, juce::String ("last"));
+
+            juce::AudioBuffer<float> buffer (2, 16);
+            buffer.clear();
+            buffer.setSample (0, 0, 0.1f);
+            juce::MidiBuffer midi;
+            chain.processBlock (buffer, midi);
+            expectWithinAbsoluteError (buffer.getSample (0, 0), 1.0f, 0.000001f);
+        }
     }
 
 private:

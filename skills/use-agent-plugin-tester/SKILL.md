@@ -122,15 +122,19 @@ Run with `--gui`. Use `--show-editors` to open every loaded plugin GUI after sta
   --report gui-report.json
 ```
 
+Omit `--plugin` when the test should start with an empty chain and load everything from the menu or drag-and-drop.
+
 In the host window:
 
 - use `PLUGIN > ADD VST3...` to select and append one or more VST3 bundles after launch;
 - on macOS, use `PLUGIN > ADD AUDIO UNIT...` for installed AUv2 `.component` bundles;
+- in source builds at `0.4.0` or newer on macOS, the `PLUGIN` commands are available from both the native system menu bar and the monochrome in-window menu;
 - drag `.vst3` bundles, or `.component` bundles on macOS, onto the main console to append them to the current chain;
 - expect a bundle containing multiple plug-in classes to append all detected classes in scan order when loaded from the GUI;
 - use `GUI` on a plugin row to open its native editor in a separate window;
 - expect `GUI` to fall back to the generic parameter editor when the plugin has no native editor;
 - use `PARAMS` to explicitly open the generic JUCE parameter editor;
+- in source builds at `0.4.0` or newer, use a row's `DEL`, choose the indexed/name-labelled entry under `PLUGIN > REMOVE PLUG-IN`, or use `PLUGIN > REMOVE ALL PLUG-INS`; removal closes that entry's editors and preserves the running source, transport, analysis, and capture state; these removal commands are unavailable in the pinned public `v0.3.0` host;
 - expect repeat clicks to bring the existing window forward instead of creating duplicates;
 - in source builds at `0.4.0` or newer, use the visible MIDI keyboard or `A W S E D / F T G Y H U J / K O L P ;` for notes C4–E5 (MIDI 60–76), gate the whole test keyboard with `MIDI ON/OFF`, and shift its displayed/played range from -4 to +4 octaves with `OCT -` / `OCT +`; the pinned public `v0.3.0` host uses `A W S E D F T G Y H U J K` for C4–C5 (MIDI 60–72), so `O L P ;`, `MIDI ON/OFF`, and `OCT -` / `OCT +` are unavailable there;
 - verify meters, transport, OSC counters, warnings, errors, and report state remain visible while an editor is open.

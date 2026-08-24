@@ -12,17 +12,17 @@ The standalone app icon uses the canonical EHL symbol in off-white on near-black
 
 ## Actual-size rationale
 
-Implemented default size: `1080 x 720` logical px. The host is resizable from `900 x 640` through `1600 x 1000`. The taller minimum preserves all eight plug-in rows after adding the MIDI enable and octave-control row.
+Implemented default size: `1080 x 720` logical px. The host is resizable from `1080 x 640` through `1600 x 1000`. The minimum preserves all eight plug-in rows, their metadata/meter lanes, the removal control, and the MIDI enable/octave-control row.
 
 The larger test-console layout keeps the complete workflow visible at 100% scale:
 
 - Left rail: source, transport, and status retain readable values and 28–32 px-high controls.
-- Center chain: up to eight visible plugin rows expose metadata, latency, meter, bypass, native GUI, generic parameters, and reorder controls.
+- Center chain: up to eight visible plugin rows expose metadata, latency, meter, bypass, native GUI, generic parameters, reorder controls, and removal.
 - Right rail: larger input/chain/output peak and RMS meters, OSC status, capture/report state, and pass/fail state.
 - Bottom rail: a permanently visible 17-note MIDI keyboard supports both pointer and computer-key input.
 - Header: session, mode, sample rate, block size, plugin count, and result state remain visible during testing.
 
-The former `512 x 320` compact surface was retired because it hid the MIDI interaction model, constrained plug-in metadata, and produced undersized GUI/editor controls. This product prioritizes test throughput over plug-in-like compactness.
+The former `512 x 320` compact surface was retired because it hid the MIDI interaction model, constrained plug-in metadata, and produced undersized GUI/editor controls. Widths below 1080 are also rejected because six per-row controls plus the FX meter collapse the required name and metadata lane. This product prioritizes test throughput over plug-in-like compactness.
 
 ## Integration contract
 
@@ -66,7 +66,7 @@ Callback expectations:
 - `toggleBypass(index)`: request `/plugin/<index>/bypass`.
 - `showNativeEditor(index)`: open or front the plugin's native editor; fall back to the generic parameter editor when no native editor exists.
 - `showGenericEditor(index)`: open or front the JUCE generic parameter editor.
-- `removePlugin(index)`: reserved for host chain editing; no visible button in this compact draft. Removal is intentionally kept out of the first surface because the spec allows chain changes only while stopped and the compact host needs persistent test controls more than editing throughput.
+- `removePlugin(index)`: remove the selected chain slot through its visible `DEL` button or the `PLUGIN > REMOVE PLUG-IN` submenu. The controller closes that slot's editor windows, performs the edit at a safe realtime suspension boundary, reindexes the remaining chain, and refreshes configuration, report, menu, and UI state.
 - `movePlugin(index, targetIndex)`: move a chain slot while stopped, or let the controller reject it.
 
 Automation IDs:
@@ -84,10 +84,12 @@ Automation IDs:
 - `plugin.<row>.editor.generic`
 - `plugin.<row>.move.up`
 - `plugin.<row>.move.down`
+- `plugin.<row>.remove`
 
 Human loading surfaces:
 
-- Embedded monochrome menu bar: `PLUGIN > ADD VST3...` (stable item ID `1`) and macOS-only `PLUGIN > ADD AUDIO UNIT...` (stable item ID `2`).
+- Embedded monochrome menu bar: `PLUGIN > ADD VST3...` (stable item ID `1`) and macOS-only `PLUGIN > ADD AUDIO UNIT...` (stable item ID `2`). On macOS the same model is registered as the native system menu so both surfaces execute the same commands.
+- Dynamic `PLUGIN > REMOVE PLUG-IN` submenu for individual chain slots plus `REMOVE ALL PLUG-INS` (stable item ID `3`).
 - Multi-select native file choosers supporting package-style macOS VST3/AUv2 bundles and directory-style Windows VST3 bundles.
 - Whole-console file drop target accepting `.vst3` paths plus `.component` paths on macOS and removing duplicate paths before dispatch.
 - High-contrast `DROP PLUG-IN TO ADD TO CHAIN` overlay while an acceptable drag is over the console.
@@ -101,7 +103,7 @@ The surface exposes the required operational groups:
 
 - Source: type, level, frequency, channel layout, source cycling.
 - Transport: play/stop/panic, BPM, time signature, sample position.
-- Plugin chain: index, name, vendor, version, format, load state, bypass, native editor, generic editor, reorder controls, latency, per-stage meter.
+- Plugin chain: index, name, vendor, version, format, load state, bypass, native editor, generic editor, reorder controls, removal, latency, per-stage meter.
 - Meters: input, chain, output peak readouts with quantized bars and dither fault indication.
 - OSC: bind, port, enabled implied by bind status, RX, drop/reject/overflow total, last event.
 - Report/capture: recording state, JSON report status/path, pass/fail.
@@ -113,7 +115,7 @@ Control typography requests `Departure Mono`, a bitmap-influenced mono face dist
 
 ## Verification notes
 
-The `AgentPluginHost` JUCE GUI target compiles these files and opens `HostMainWindow`. Visual QA was performed on macOS at `1080 x 720` after an actual realtime-device launch with the staged synth fixture. The host showed the complete three-column console and MIDI rail without clipping, and the row `GUI` action opened the plug-in editor in a separate window. A minimum-size regression test verifies all eight rows' automation targets remain visible, inside the component, and at least `32 x 28` logical px. Additional regression coverage verifies platform-specific VST3/AUv2 drag filtering, stable menu IDs, path de-duplication, prepared-chain append behavior, and loading the staged gain fixture after runtime preparation. The macOS integration test also proves that a registered staged AUv2 fixture scans, loads, renders offline, and reports its format as `AudioUnit`.
+The `AgentPluginHost` JUCE GUI target compiles these files and opens `HostMainWindow`. Visual QA was performed on macOS at `1080 x 720` after an actual realtime-device launch with the staged fixtures. The host showed the complete three-column console and MIDI rail without clipping; the row `GUI` action opened the plug-in editor, and both `DEL` and the native removal submenu removed the loaded gain fixture. The native and embedded `PLUGIN > ADD VST3...` paths each opened the chooser. A minimum-size regression test verifies all eight rows' automation targets remain visible, inside the component, and at least `32 x 28` logical px. Additional regression coverage verifies platform-specific VST3/AUv2 drag filtering, stable menu IDs, path de-duplication, prepared-chain append/removal behavior, and staged gain-fixture synchronization across chain, configuration, and report state. The macOS integration test also proves that a registered staged AUv2 fixture scans, loads, renders offline, and reports its format as `AudioUnit`.
 
 The design was cross-checked against the existing Canva direction `EHL / Plugins / 8-bit UI Template` (design ID `DAHSB2E1xQE`). Brand-template enumeration was unavailable under the connected Canva plan, so the implementation uses the established code-native EHL system rather than introducing an unverified logo treatment.
 

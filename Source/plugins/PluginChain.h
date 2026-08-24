@@ -43,6 +43,7 @@ public:
     int addPlugin (std::unique_ptr<juce::AudioPluginInstance> instance,
                    PluginMetadata metadata,
                    bool initiallyBypassed = false);
+    bool removePlugin (int index);
 
     const Slot* getSlot (int index) const noexcept;
     Slot* getSlot (int index) noexcept;

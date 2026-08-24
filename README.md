@@ -53,11 +53,11 @@ AgentPluginHost --list-devices
 AgentPluginHost --inspect-plugin /path/to/plugin.vst3
 ```
 
-For interactive use, launch the app with no `--plugin` argument, then use `PLUGIN > ADD VST3...`. On macOS, `PLUGIN > ADD AUDIO UNIT...` also loads AUv2 `.component` bundles. You can drag supported bundles from Finder or Explorer onto the main console. Each selection is appended to the current chain; a bundle containing multiple plug-in classes adds all detected classes in scan order. During a realtime addition, the host briefly detaches its audio callback, updates the prepared chain, and resumes without resetting the source, transport, analysis, or capture state.
+For interactive use, launch the app with no `--plugin` argument, then use `PLUGIN > ADD VST3...`. On macOS the same `PLUGIN` menu is available both in the system menu bar and inside the host window, and `PLUGIN > ADD AUDIO UNIT...` also loads AUv2 `.component` bundles. You can drag supported bundles from Finder or Explorer onto the main console. Each selection is appended to the current chain; a bundle containing multiple plug-in classes adds all detected classes in scan order. During a realtime chain edit, the host briefly detaches its audio callback, updates the prepared chain, and resumes without resetting the source, transport, analysis, or capture state.
 
 macOS Audio Units must be installed in a CoreAudio component location such as `~/Library/Audio/Plug-Ins/Components` or `/Library/Audio/Plug-Ins/Components` so the system registrar can discover them. The AU menu opens the user Components directory by default. Arbitrary copied `.component` paths that are not registered may fail to scan even when the bundle itself is valid.
 
-Each loaded row exposes `GUI` for the native plug-in editor (with generic fallback) and `PARAMS` for the generic parameter editor.
+Each loaded row exposes `GUI` for the native plug-in editor (with generic fallback), `PARAMS` for the generic parameter editor, and `DEL` to remove that plug-in. `PLUGIN > REMOVE PLUG-IN` lists the current entries by index and name for individual removal, while `PLUGIN > REMOVE ALL PLUG-INS` clears the chain.
 
 The realtime console also maps `A W S E D / F T G Y H U J / K O L P ;` to MIDI notes C4-E5 by default, matching the familiar DAW computer-keyboard piano row. The same notes are available from the visible bottom keyboard. Use `MIDI ON/OFF` to gate the test keyboard and `OCT -` / `OCT +` to shift both the displayed and played range by up to four octaves; disabling or transposing safely releases held notes first.
 
