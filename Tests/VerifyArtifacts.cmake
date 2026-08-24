@@ -24,6 +24,11 @@ foreach(path IN ITEMS "${host}" "${scanner}" "${gain}" "${synth}" "${manifest}")
 endforeach()
 
 if(APPLE)
+    set(app_icon "${host}/Contents/Resources/AppIcon.icns")
+    if(NOT EXISTS "${app_icon}")
+        message(FATAL_ERROR "Missing staged macOS app icon: ${app_icon}")
+    endif()
+
     if(NOT IS_SYMLINK "${scanner}")
         message(FATAL_ERROR "The staged macOS scanner compatibility path must be a symlink: ${scanner}")
     endif()

@@ -91,6 +91,8 @@ if(AGENTPLUGINHOST_BUILD_APP)
         PRODUCT_NAME "AgentPluginHost"
         COMPANY_NAME "EsionHsrahLatigid"
         BUNDLE_ID "jp.ehl.agentpluginhost"
+        ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/Assets/icons/agent-plugin-host-1024.png"
+        ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Assets/icons/agent-plugin-host-256.png"
         VERSION "${PROJECT_VERSION}")
     juce_generate_juce_header(AgentPluginHost)
     target_sources(AgentPluginHost PRIVATE ${AGENTPLUGINHOST_APP_SOURCES})

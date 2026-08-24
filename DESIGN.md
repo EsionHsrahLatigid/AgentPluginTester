@@ -8,6 +8,8 @@ The UI is a spacious harsh lab-console surface: flat monochrome, 4 px grid, squa
 
 The surface expresses the EHL system through jagged grid construction, hard inversion states, ordered dither warnings, and reduced control travel. The wordmark is intentionally not embedded yet because the final serif logo and damage grammar are unresolved brand decisions.
 
+The standalone app icon uses the canonical EHL symbol in off-white on near-black. Its flat square construction stays inside the circular-safe area and remains legible at 32 px; it introduces no audio-symbol shorthand or decorative glitch debris.
+
 ## Actual-size rationale
 
 Implemented default size: `1080 x 720` logical px. The host is resizable from `900 x 640` through `1600 x 1000`. The taller minimum preserves all eight plug-in rows after adding the MIDI enable and octave-control row.
