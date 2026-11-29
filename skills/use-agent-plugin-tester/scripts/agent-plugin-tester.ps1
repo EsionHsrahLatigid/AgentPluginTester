@@ -148,7 +148,10 @@ if (-not $cacheIsValid -or $reinstall) {
         if ($actualHash -ne $expectedHash) { throw "SHA-256 mismatch for $assetName. Expected $expectedHash, actual $actualHash." }
 
         $candidateInstall = Join-Path $workDir "install"
-        Expand-Archive -Path $archiveFile -DestinationPath $candidateInstall -Force
+        # Expand-Archive in Windows PowerShell 5.1 fails on current Windows images
+        # ("Cannot find an overload for ExtractToDirectory"); call the 2-argument API directly.
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($archiveFile, $candidateInstall)
         $candidateExecutable = Join-Path $candidateInstall $relativeExecutable
         if (-not (Test-Path $candidateExecutable -PathType Leaf)) { throw "Release archive is missing $relativeExecutable." }
 
