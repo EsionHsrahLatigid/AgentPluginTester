@@ -87,6 +87,18 @@ if(AGENTPLUGINHOST_BUILD_APP)
         "${CMAKE_CURRENT_SOURCE_DIR}/Source/app/*.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/Source/ui/*.cpp")
 
+    # Fail fast when the configured JUCE is not the pinned release, e.g. a cached
+    # FETCHCONTENT_SOURCE_DIR_JUCE or EHL_JUCE_SOURCE_DIR pointing at another checkout.
+    set(EHL_JUCE_EXPECTED_VERSION 8.0.13) # release of the JUCE GIT_TAG above; keep in sync
+    option(EHL_ALLOW_JUCE_MISMATCH "Configure even when JUCE differs from EHL_JUCE_EXPECTED_VERSION" OFF)
+    file(STRINGS "${JUCE_SOURCE_DIR}/CMakeLists.txt" _ehl_juce_project REGEX "project\\(JUCE")
+    string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" _ehl_juce_version "${_ehl_juce_project}")
+    if(NOT _ehl_juce_version VERSION_EQUAL EHL_JUCE_EXPECTED_VERSION AND NOT EHL_ALLOW_JUCE_MISMATCH)
+        message(FATAL_ERROR
+            "JUCE '${_ehl_juce_version}' at '${JUCE_SOURCE_DIR}', expected ${EHL_JUCE_EXPECTED_VERSION}. "
+            "Delete this build dir or configure with -U FETCHCONTENT_SOURCE_DIR_JUCE -U EHL_JUCE_SOURCE_DIR.")
+    endif()
+
     juce_add_gui_app(AgentPluginHost
         PRODUCT_NAME "AgentPluginHost"
         COMPANY_NAME "EsionHsrahLatigid"
