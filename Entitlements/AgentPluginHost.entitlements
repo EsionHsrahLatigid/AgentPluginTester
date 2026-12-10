@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Hardened runtime enables library validation, which makes dlopen reject any plug-in
+	     not signed by this app's team (ad-hoc EHL builds, third-party plug-ins). A plug-in
+	     host must load them. Applied to the app and its scanner helper, never to plug-ins. -->
+	<key>com.apple.security.cs.disable-library-validation</key>
+	<true/>
+</dict>
+</plist>

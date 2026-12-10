@@ -115,6 +115,13 @@ jobs:
       actions: read
       contents: read
     steps:
+      - name: Check out tagged source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.provenance.outputs.source_sha }}
+          path: source
+          persist-credentials: false
+
       - name: Download exact macOS artifact
         shell: bash
         env:
@@ -159,7 +166,7 @@ jobs:
 
       - name: Sign, notarize, staple, and reverify
         id: signing
-        uses: EsionHsrahLatigid/ehl-macos-signing-action@6164c267c8ce723d91cee4b6150d513cfe99b708
+        uses: EsionHsrahLatigid/ehl-macos-signing-action@e10ea3fedc0b5e82821caef6a5ef1d2e991321a9
         with:
           product-name: AgentPluginHost
           input-zip: artifacts/macos/AgentPluginHost-signing-input.zip
@@ -170,6 +177,8 @@ jobs:
           apple-api-key-id: ${{ secrets.APPLE_API_KEY_ID }}
           apple-api-issuer-id: ${{ secrets.APPLE_API_ISSUER_ID }}
           apple-api-private-key-p8-base64: ${{ secrets.APPLE_API_PRIVATE_KEY_P8_BASE64 }}
+          # Hardened runtime alone makes dlopen reject plug-ins signed by anyone else.
+          app-entitlements: source/Entitlements/AgentPluginHost.entitlements
 
       - name: Restore public archive layout and record checksum
         shell: bash
@@ -252,6 +261,13 @@ jobs:
       actions: read
       contents: read
     steps:
+      - name: Check out tagged source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ needs.provenance.outputs.source_sha }}
+          path: source
+          persist-credentials: false
+
       - name: Download signed macOS candidate
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
@@ -311,6 +327,9 @@ jobs:
           # signed nested code inside that app; raw helper binaries are not apps
           # and spctl rejects them even when their Developer ID signature is valid.
           spctl --assess --type execute --verbose=4 "$app"
+
+          # The signed host must load plug-ins that are not signed by our team.
+          bash source/Tests/integration/test-library-validation.sh "$app" "$gain_vst3" "$synth_vst3"
 
           "$scanner" "$gain_vst3" > verify/scanner-result.json
           jq -e '.passed == true

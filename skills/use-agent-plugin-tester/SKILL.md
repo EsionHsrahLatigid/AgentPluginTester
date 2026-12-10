@@ -27,13 +27,15 @@ Resolver controls:
 <skill-directory>/scripts/agent-plugin-tester --update --version
 
 # Pin a reproducible release or require an existing offline cache
-<skill-directory>/scripts/agent-plugin-tester --host-version v0.3.0 --offline --version
+<skill-directory>/scripts/agent-plugin-tester --host-version v0.4.0 --offline --version
 
 # Print the real executable path
 <skill-directory>/scripts/agent-plugin-tester --print-host-path
 ```
 
-`v0.3.0` is the release documented by this skill and supports VST3 on macOS and Windows plus AUv2 on macOS. The pinned command requires that release to exist and already be cached when `--offline` is present. Never bypass a checksum failure. Set `AGENT_PLUGIN_TESTER_CACHE_DIR` only when a task needs an isolated cache. Use `AGENT_PLUGIN_TESTER_RELEASE_BASE_URL` only for a trusted mirror or downloader tests.
+`v0.4.0` is the release documented by this skill and supports VST3 on macOS and Windows plus AUv2 on macOS. The pinned command requires that release to exist and already be cached when `--offline` is present. Never bypass a checksum failure. Set `AGENT_PLUGIN_TESTER_CACHE_DIR` only when a task needs an isolated cache. Use `AGENT_PLUGIN_TESTER_RELEASE_BASE_URL` only for a trusted mirror or downloader tests.
+
+Known limitation of macOS `v0.3.0` and older: those releases were signed with hardened runtime but without `com.apple.security.cs.disable-library-validation`, so they can only load plug-ins signed by the EHL Developer ID team (its bundled fixtures). Every ad-hoc-signed local build and every third-party plug-in fails with `Unable to load VST-3 plug-in file` (exit `3`), while `--inspect-plugin` still passes because VST3 inspection reads `moduleinfo.json` without loading the binary. `v0.4.0` and newer carry the entitlement; do not pin an older release for these plug-ins.
 
 ## Build from source when needed
 
@@ -128,15 +130,15 @@ In the host window:
 
 - use `PLUGIN > ADD VST3...` to select and append one or more VST3 bundles after launch;
 - on macOS, use `PLUGIN > ADD AUDIO UNIT...` for installed AUv2 `.component` bundles;
-- in source builds at `0.4.0` or newer on macOS, the `PLUGIN` commands are available from both the native system menu bar and the monochrome in-window menu;
+- on macOS, the `PLUGIN` commands are available from both the native system menu bar and the monochrome in-window menu;
 - drag `.vst3` bundles, or `.component` bundles on macOS, onto the main console to append them to the current chain;
 - expect a bundle containing multiple plug-in classes to append all detected classes in scan order when loaded from the GUI;
 - use `GUI` on a plugin row to open its native editor in a separate window;
 - expect `GUI` to fall back to the generic parameter editor when the plugin has no native editor;
 - use `PARAMS` to explicitly open the generic JUCE parameter editor;
-- in source builds at `0.4.0` or newer, use a row's `DEL`, choose the indexed/name-labelled entry under `PLUGIN > REMOVE PLUG-IN`, or use `PLUGIN > REMOVE ALL PLUG-INS`; removal closes that entry's editors and preserves the running source, transport, analysis, and capture state; these removal commands are unavailable in the pinned public `v0.3.0` host;
+- use a row's `DEL`, choose the indexed/name-labelled entry under `PLUGIN > REMOVE PLUG-IN`, or use `PLUGIN > REMOVE ALL PLUG-INS`; removal closes that entry's editors and preserves the running source, transport, analysis, and capture state (unavailable in `v0.3.0` and older);
 - expect repeat clicks to bring the existing window forward instead of creating duplicates;
-- in source builds at `0.4.0` or newer, use the visible MIDI keyboard or `A W S E D / F T G Y H U J / K O L P ;` for notes C4–E5 (MIDI 60–76), gate the whole test keyboard with `MIDI ON/OFF`, and shift its displayed/played range from -4 to +4 octaves with `OCT -` / `OCT +`; the pinned public `v0.3.0` host uses `A W S E D F T G Y H U J K` for C4–C5 (MIDI 60–72), so `O L P ;`, `MIDI ON/OFF`, and `OCT -` / `OCT +` are unavailable there;
+- use the visible MIDI keyboard or `A W S E D / F T G Y H U J / K O L P ;` for notes C4–E5 (MIDI 60–76), gate the whole test keyboard with `MIDI ON/OFF`, and shift its displayed/played range from -4 to +4 octaves with `OCT -` / `OCT +`; `v0.3.0` and older only map `A W S E D F T G Y H U J K` to C4–C5 (MIDI 60–72);
 - verify meters, transport, OSC counters, warnings, errors, and report state remain visible while an editor is open.
 
 Do not use GUI interaction as deterministic offline evidence.
@@ -148,6 +150,7 @@ Read [session-reference.md](references/session-reference.md) before creating or 
 ## Diagnose failures
 
 1. Re-run `--inspect-plugin` to separate scan/load failures from processing failures.
+   A passing VST3 inspect does not prove the binary loads: with `moduleinfo.json` present, JUCE lists the plug-in without `dlopen` and reports `0` channels. Only `--mode offline` proves loading.
 2. Confirm architecture and format match the staged host: VST3 is supported on macOS and Windows, and registered AUv2 `.component` bundles are supported on macOS.
 3. Run the fixture plugins from `artifacts/host-release/<platform>/fixtures/` to verify the host itself.
 4. Use `--events stdout` or an NDJSON file for lifecycle evidence.

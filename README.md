@@ -70,7 +70,7 @@ Successful `main` CI runs produce checksum manifests and fixed-name ZIPs for:
 - macOS universal 2 (arm64 + x86_64): `AgentPluginHost-macos-universal.zip`
 - Windows x64: `AgentPluginHost-windows-x64.zip`
 
-Pushing a semantic-version tag matching the CMake project version promotes the artifacts built from that exact commit into a GitHub Release. The release workflow does not rebuild. macOS bundles and the embedded scanner helper are Developer ID signed with Hardened Runtime, notarized, stapled, and independently verified before publication. Each release also publishes `SHA256SUMS.txt` and `VERSION.txt`; the stable latest URLs are under `https://github.com/EsionHsrahLatigid/AgentPluginTester/releases/latest/download/`.
+Pushing a semantic-version tag matching the CMake project version promotes the artifacts built from that exact commit into a GitHub Release. The release workflow does not rebuild. macOS bundles and the embedded scanner helper are Developer ID signed with Hardened Runtime, notarized, stapled, and independently verified before publication. The app and helper carry `com.apple.security.cs.disable-library-validation` (`Entitlements/AgentPluginHost.entitlements`) so the host can load plug-ins signed by other teams or ad-hoc; the release verification loads ad-hoc-signed fixtures to prove it. Each release also publishes `SHA256SUMS.txt` and `VERSION.txt`; the stable latest URLs are under `https://github.com/EsionHsrahLatigid/AgentPluginTester/releases/latest/download/`.
 
 ## Codex skill
 
@@ -86,7 +86,7 @@ Install the published skill with:
 npx skills add EsionHsrahLatigid/AgentPluginTester --skill use-agent-plugin-tester -g -a codex -y
 ```
 
-The launchers use GitHub Latest by default. The current public release can be pinned with `--host-version v0.3.0`; use `--update` to refresh the selected version and `--offline` to prohibit downloads. macOS caches under `~/Library/Caches/AgentPluginTester`; Windows caches under `%LOCALAPPDATA%\AgentPluginTester\Cache`.
+The launchers use GitHub Latest by default. The current public release can be pinned with `--host-version v0.4.0`; use `--update` to refresh the selected version and `--offline` to prohibit downloads. macOS caches under `~/Library/Caches/AgentPluginTester`; Windows caches under `%LOCALAPPDATA%\AgentPluginTester\Cache`.
 
 ## License
 

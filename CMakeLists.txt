@@ -208,6 +208,7 @@ if(AGENTPLUGINHOST_BUILD_APP AND AGENTPLUGINHOST_BUILD_TESTS)
     set(ehl_scanner_products "${CMAKE_CURRENT_BINARY_DIR}/AgentPluginScanner_artefacts/$<CONFIG>")
     set(ehl_gain_products "${CMAKE_CURRENT_BINARY_DIR}/TestGainVST3_artefacts/$<CONFIG>")
     set(ehl_synth_products "${CMAKE_CURRENT_BINARY_DIR}/TestSynthVST3_artefacts/$<CONFIG>")
+    set(ehl_host_entitlements "${CMAKE_CURRENT_SOURCE_DIR}/Entitlements/AgentPluginHost.entitlements")
 
     set(ehl_stage_commands
         COMMAND ${CMAKE_COMMAND} -E rm -rf "${ehl_stage_dir}"
@@ -225,7 +226,11 @@ if(AGENTPLUGINHOST_BUILD_APP AND AGENTPLUGINHOST_BUILD_TESTS)
             COMMAND ${CMAKE_COMMAND} -E copy_directory "${ehl_synth_products}/VST3/APH Test Synth.vst3" "${ehl_stage_dir}/fixtures/aph_test_synth.vst3"
             COMMAND ${CMAKE_COMMAND} -E copy_directory "${ehl_gain_products}/AU/APH Test Gain.component" "${ehl_stage_dir}/fixtures/aph_test_gain.component"
             COMMAND ${CMAKE_COMMAND} -E copy_directory "${ehl_synth_products}/AU/APH Test Synth.component" "${ehl_stage_dir}/fixtures/aph_test_synth.component"
-            COMMAND codesign --force --deep --sign - "${ehl_stage_dir}/app/agent_plugin_host.app"
+            # Mirror the release signature: hardened runtime plus the host entitlements, helper
+            # first, then the app. Without disable-library-validation the host cannot dlopen
+            # plug-ins signed by anyone else (Tests/integration/test-library-validation.sh).
+            COMMAND codesign --force --sign - --options runtime --entitlements "${ehl_host_entitlements}" "${ehl_stage_dir}/app/agent_plugin_host.app/Contents/Helpers/agent_plugin_scanner"
+            COMMAND codesign --force --sign - --options runtime --entitlements "${ehl_host_entitlements}" "${ehl_stage_dir}/app/agent_plugin_host.app"
             COMMAND codesign --force --deep --sign - "${ehl_stage_dir}/fixtures/aph_test_gain.vst3"
             COMMAND codesign --force --deep --sign - "${ehl_stage_dir}/fixtures/aph_test_synth.vst3"
             COMMAND codesign --force --deep --sign - "${ehl_stage_dir}/fixtures/aph_test_gain.component"
@@ -277,6 +282,14 @@ if(AGENTPLUGINHOST_BUILD_APP AND AGENTPLUGINHOST_BUILD_TESTS)
                     "${ehl_stage_dir}/scanner/agent_plugin_scanner"
                     "${ehl_stage_dir}/fixtures/aph_test_gain.component")
             set_tests_properties(agent_plugin_host_audio_unit PROPERTIES TIMEOUT 60)
+
+            add_test(
+                NAME agent_plugin_host_library_validation
+                COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/Tests/integration/test-library-validation.sh"
+                    "${ehl_stage_dir}/app/agent_plugin_host.app"
+                    "${ehl_stage_dir}/fixtures/aph_test_gain.vst3"
+                    "${ehl_stage_dir}/fixtures/aph_test_synth.vst3")
+            set_tests_properties(agent_plugin_host_library_validation PROPERTIES TIMEOUT 120)
         endif()
     endif()
 endif()
